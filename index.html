@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>새로운 계산기</title>
+    <style>
+        /* 2) 바탕색: 연한 연두색 및 4, 7) 전체 화면 예쁘게 꾸미기 */
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #e8f5e9; /* 연한 연두색 (Light Green) */
+            font-family: 'Malgun Gothic', 'Segoe UI', sans-serif;
+        }
+
+        /* 10) 계산기 크기는 적당한 크기로 */
+        .calculator-container {
+            background-color: #ffffff;
+            width: 360px;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* 5) 계산기 상단 타이틀 */
+        .title {
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #2e7d32;
+            margin: 0;
+            letter-spacing: 1px;
+        }
+
+        /* 8) 모든 계산 과정을 볼 수 있는 디스플레이 */
+        .display-screen {
+            background-color: #f1f8e9;
+            border: 1px solid #c8e6c9;
+            border-radius: 12px;
+            padding: 15px;
+            min-height: 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: flex-end;
+            word-break: break-all;
+        }
+
+        /* 계산 과정 (수식 수집용 수평/수직 스크롤 혹은 누적 표시) */
+        .process {
+            font-size: 0.95rem;
+            color: #666;
+            width: 100%;
+            text-align: right;
+            max-height: 50px;
+            overflow-y: auto;
+        }
+
+        /* 현재 입력 또는 결과 값 */
+        .result {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #1b5e20;
+            margin-top: 5px;
+        }
+
+        /* 3) 버튼은 일반 계산기와 동일하게 처리 */
+        .buttons-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 15fr);
+            gap: 12px;
+        }
+
+        button {
+            outline: none;
+            border: none;
+            padding: 18px 0;
+            font-size: 1.2rem;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.1s ease;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+
+        button:active {
+            transform: scale(0.95);
+            filter: brightness(0.9);
+        }
+
+        /* 기능 버튼 스타일 구분 */
+        button.operator {
+            background-color: #c8e6c9;
+            color: #1b5e20;
+        }
+
+        button.clear {
+            background-color: #ffcdd2;
+            color: #b71c1c;
+        }
+
+        button.equal {
+            background-color: #81c784;
+            color: #fff;
+        }
+
+        /* 6) 맨 하단쪽 내 이름 */
+        .footer-name {
+            text-align: center;
+            font-size: 0.85rem;
+            color: #888;
+            margin-top: 5px;
+            letter-spacing: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator-container">
+        <h1 class="title">"새로운" 계산기</h1>
+
+        <div class="display-screen">
+            <div id="process" class="process"></div>
+            <div id="result" class="result">0</div>
+        </div>
+
+        <div class="buttons-grid">
+            <button class="clear" onclick="clearAll()">C</button>
+            <button class="operator" onclick="appendOperator('/')">÷</button>
+            <button class="operator" onclick="appendOperator('*')">×</button>
+            <button class="operator" onclick="appendOperator('-')">-</button>
+            
+            <button onclick="appendNumber('7')">7</button>
+            <button onclick="appendNumber('8')">8</button>
+            <button onclick="appendNumber('9')">9</button>
+            <button class="operator" rowspan="2" onclick="appendOperator('+')">+</button>
+            
+            <button onclick="appendNumber('4')">4</button>
+            <button onclick="appendNumber('5')">5</button>
+            <button onclick="appendNumber('6')">6</button>
+            <button class="operator" onclick="backspace()">⌫</button>
+
+            <button onclick="appendNumber('1')">1</button>
+            <button onclick="appendNumber('2')">2</button>
+            <button onclick="appendNumber('3')">3</button>
+            <button class="equal" onclick="calculate()">=</button>
+            
+            <button onclick="appendNumber('0')" style="grid-column: span 2;">0</button>
+            <button onclick="appendNumber('.')">.</button>
+        </div>
+
+        <div class="footer-name">한 성 미</div>
+    </div>
+
+    <script>
+        const processDisplay = document.getElementById('process');
+        const resultDisplay = document.getElementById('result');
+        
+        let currentExpression = ''; // 계산용 수식 저장 변수
+        let shouldReset = false;    // 계산 완료 후 새 숫자 입력 시 초기화 플래그
+
+        // 숫자 입력
+        function appendNumber(num) {
+            if (shouldReset) {
+                // = 버튼을 누른 직후 숫자를 누르면 기존 식을 비우고 새로 시작
+                currentExpression = '';
+                shouldReset = false;
+            }
+            
+            // 소수점 중복 방지
+            if (num === '.' && resultDisplay.innerText.includes('.')) return;
+
+            currentExpression += num;
+            updateDisplay();
+        }
+
+        // 연산자 입력
+        function appendOperator(op) {
+            if (currentExpression === '' && op !== '-') return; // 처음에 음수 마이너스 제외하고 연산자 방지
+            
+            if (shouldReset) {
+                shouldReset = false; // 결과값 뒤에 이어서 연산 가능하도록 처리
+            }
+
+            // 마지막 글자가 연산자라면 교체
+            const lastChar = currentExpression.slice(-1);
+            if (['+', '-', '*', '/'].includes(lastChar)) {
+                currentExpression = currentExpression.slice(0, -1) + op;
+            } else {
+                currentExpression += op;
+            }
+            updateDisplay();
+        }
+
+        // 8) 지우기(C) 전까지 계산 과정 유지 및 화면 업데이트
+        function updateDisplay() {
+            // 곱하기와 나누기 기호를 가독성 좋게 변환하여 수식창에 표시
+            let formattedExpression = currentExpression
+                .replace(/\*/g, ' × ')
+                .replace(/\//g, ' ÷ ')
+                .replace(/\+/g, ' + ')
+                .replace(/-/g, ' - ');
+                
+            processDisplay.innerText = formattedExpression || '0';
+
+            // 현재 입력 중인 마지막 숫자 또는 연산자를 메인 결과창에 임시 표시
+            const parts = currentExpression.split(/[\+\-\*\/]/);
+            const currentNum = parts[parts.length - 1];
+            resultDisplay.innerText = currentNum || '0';
+        }
+
+        // 지우기 (C) 버튼 - 8번 조건: 누르기 전까진 안 지워짐
+        function clearAll() {
+            currentExpression = '';
+            processDisplay.innerText = '';
+            resultDisplay.innerText = '0';
+            shouldReset = false;
+        }
+
+        // 백스페이스 (한 글자 지우기)
+        function backspace() {
+            if (shouldReset) return;
+            currentExpression = currentExpression.slice(0, -1);
+            updateDisplay();
+        }
+
+        // 9) = 버튼 클릭 시 "계산 시작" 소리 및 최종 계산
+        function calculate() {
+            if (currentExpression === '') return;
+
+            // 마지막이 연산자로 끝나면 제거 후 계산
+            const lastChar = currentExpression.slice(-1);
+            if (['+', '-', '*', '/'].includes(lastChar)) {
+                currentExpression = currentExpression.slice(0, -1);
+            }
+
+            // 9) "계산 시작" 음성 소리 내기
+            speakCalculated();
+
+            try {
+                // 수식 계산 실행
+                let calculatedResult = eval(currentExpression);
+                
+                // 소수점 제한 (부동소수점 오류 방지)
+                if (!Number.isInteger(calculatedResult)) {
+                    calculatedResult = parseFloat(calculatedResult.toFixed(8));
+                }
+
+                // 8) 계산 과정 전체를 다 보여주기 위해 [수식 = 결과] 형태로 상단에 유지
+                let finalProcess = currentExpression
+                    .replace(/\*/g, ' × ')
+                    .replace(/\//g, ' ÷ ')
+                    .replace(/\+/g, ' + ')
+                    .replace(/-/g, ' - ');
+
+                processDisplay.innerText = finalProcess + ' =';
+                resultDisplay.innerText = calculatedResult;
+                
+                // 결과를 다음 연산에 활용할 수 있도록 세팅
+                currentExpression = String(calculatedResult);
+                shouldReset = true; 
+
+            } catch (error) {
+                resultDisplay.innerText = '오류';
+                currentExpression = '';
+            }
+        }
+
+        // 음성 출력 함수 (Web Speech API)
+        function speakCalculated() {
+            if ('speechSynthesis' in window) {
+                // 이전 음성이 재생 중이면 멈춤
+                window.speechSynthesis.cancel();
+                
+                const utterance = new SpeechSynthesisUtterance("계산 시작");
+                utterance.lang = 'ko-KR'; // 한국어 설정
+                utterance.rate = 1.0;     // 속도
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+    </script>
+</body>
+</html>
